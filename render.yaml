@@ -1,0 +1,60 @@
+services:
+  # PostgreSQL Database
+  - type: pserv
+    name: ai-tracker-db
+    env: docker
+    plan: starter
+    dockerfilePath: ./Dockerfile.postgres
+    disk:
+      name: ai-tracker-postgres-data
+      mountPath: /var/lib/postgresql/data
+      sizeGB: 1
+    envVars:
+      - key: POSTGRES_DB
+        value: ai_tracker
+      - key: POSTGRES_USER
+        value: postgres
+      - key: POSTGRES_PASSWORD
+        generateValue: true
+      - key: TIMESCALEDB_TELEMETRY
+        value: off
+
+  # FastAPI Backend
+  - type: web
+    name: ai-tracker-backend
+    env: python
+    plan: starter
+    buildCommand: cd backend && pip install -r requirements.txt
+    startCommand: cd backend && alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL
+        fromService:
+          name: ai-tracker-db
+          type: pserv
+          property: connectionString
+      - key: APIFY_API_KEY
+        sync: false  # Set this manually in Render dashboard
+      - key: SCHEDULER_ENABLED
+        value: true
+      - key: ENVIRONMENT
+        value: production
+      - key: CORS_ORIGINS
+        value: https://ai-tracker-frontend.onrender.com
+
+  # Static Frontend
+  - type: web
+    name: ai-tracker-frontend
+    env: static
+    buildCommand: echo "No build needed"
+    staticPublishPath: ./frontend
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html
+    envVars:
+      - key: API_BASE_URL
+        fromService:
+          name: ai-tracker-backend
+          type: web
+          property: url

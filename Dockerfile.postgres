@@ -1,0 +1,11 @@
+FROM timescale/timescaledb:latest-pg15
+
+# TimescaleDB is already installed in this image
+# This provides PostgreSQL with TimescaleDB extension
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
+  CMD pg_isready -U postgres
+
+# Expose PostgreSQL port
+EXPOSE 5432
